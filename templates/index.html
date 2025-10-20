@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>DHARMA FIR Extraction</title>
+  <style>
+    body { font-family: Arial; margin: 40px; background-color: #f4f4f9; }
+    textarea { width: 100%; height: 200px; }
+    button { margin-top: 10px; padding: 10px 20px; background-color: #4CAF50; color: white; border: none; }
+    pre { background: #eee; padding: 15px; }
+  </style>
+</head>
+<body>
+  <h2>DHARMA Project – FIR Information Extractor</h2>
+  <form id="firForm">
+    <textarea name="fir_text" placeholder="Paste FIR text here..."></textarea><br>
+    <button type="submit">Extract Information</button>
+  </form>
+  <h3>Output:</h3>
+  <pre id="output"></pre>
+
+  <script>
+    const form = document.getElementById('firForm');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const formData = new FormData(form);
+      const response = await fetch('/extract', { method: 'POST', body: formData });
+      const data = await response.json();
+      document.getElementById('output').textContent = JSON.stringify(data, null, 2);
+    });
+  </script>
+</body>
+</html>
