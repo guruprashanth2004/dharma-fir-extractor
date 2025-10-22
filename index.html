@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DHARMA Project - AI FIR Analysis</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border-left-color: #09f;
+            animation: spin 1s ease infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .fade-in {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+    <div class="container mx-auto p-4 md:p-8">
+        <!-- Header -->
+        <header class="text-center mb-8">
+            <h1 class="text-4xl md:text-5xl font-bold text-gray-900">DHARMA Project</h1>
+            <p class="text-lg text-gray-600 mt-2">AI-Powered FIR Information Extraction & Legal Mapping</p>
+        </header>
+
+        <!-- Main Content -->
+        <main class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <!-- Input Section -->
+            <div class="bg-white p-6 rounded-lg shadow-md">
+                <h2 class="text-2xl font-semibold mb-4 border-b pb-2">Enter FIR Text</h2>
+                <textarea id="fir-text" class="w-full h-96 p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition" placeholder="Paste the full FIR text here..."></textarea>
+                <button id="analyze-btn" class="mt-4 w-full bg-blue-600 text-white font-bold py-3 px-4 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition duration-300 ease-in-out flex items-center justify-center">
+                    <span id="btn-text">Analyze FIR</span>
+                    <div id="loader" class="spinner hidden ml-3"></div>
+                </button>
+            </div>
+
+            <!-- Results Section -->
+            <div id="results-container" class="bg-white p-6 rounded-lg shadow-md hidden fade-in">
+                <h2 class="text-2xl font-semibold mb-4 border-b pb-2">Analysis Results</h2>
+                
+                <!-- Summary -->
+                <div id="summary-section" class="mb-6"></div>
+
+                <!-- Tab Navigation -->
+                <div class="border-b border-gray-200">
+                    <nav class="-mb-px flex space-x-6" aria-label="Tabs">
+                        <button onclick="showTab('extracted-info')" class="tab-btn active text-blue-600 border-blue-600 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">Extracted Information</button>
+                        <button onclick="showTab('legal-mapping')" class="tab-btn text-gray-500 hover:text-gray-700 hover:border-gray-300 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">Legal Mapping</button>
+                    </nav>
+                </div>
+
+                <!-- Tab Content -->
+                <div id="extracted-info" class="tab-content mt-6"></div>
+                <div id="legal-mapping" class="tab-content mt-6 hidden"></div>
+
+                <div id="error-message" class="mt-4 text-red-600 bg-red-100 p-4 rounded-md hidden"></div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const analyzeBtn = document.getElementById('analyze-btn');
+        const btnText = document.getElementById('btn-text');
+        const loader = document.getElementById('loader');
+        const firText = document.getElementById('fir-text');
+        const resultsContainer = document.getElementById('results-container');
+        const summarySection = document.getElementById('summary-section');
+        const extractedInfoContainer = document.getElementById('extracted-info');
+        const legalMappingContainer = document.getElementById('legal-mapping');
+        const errorMessage = document.getElementById('error-message');
+        
+        // Pre-fill with sample text for demonstration
+        firText.value = `On 14th September 2025, at about 8:15 PM, complainant Rajesh Kumar, S/o Venkat Rao, aged 34 years, Scheduled Caste, occupation: Agricultural labourer, resident of Gollapadu village, Bhimavaram Mandal, reported that while he was returning from weekly shandy on his bicycle carrying groceries, he was intercepted near Narsapur Road culvert by a group of four persons.
+The accused are identified as:
+Ramesh Babu, aged about 28, S/o Narayana, resident of Gollapadu, known history-sheeter.
+Srinivas, aged about 30, brother-in-law of village sarpanch.
+Murali Krishna, aged about 32, driver, resident of Mogaltur.
+One unknown person, medium build, wearing black shirt.
+They came on two motorbikes (Red Pulsar AP-37-BX-4321 and Black Splendor AP-37-CQ-9187) and obstructed him. Ramesh Babu and Srinivas abused him by caste name, shouting ‘Mala lanj…’ in public view. Murali Krishna pointed a country-made pistol and fired one round in the air, while the unknown person beat him with a stick, causing bleeding injury on his left arm. They forcibly snatched his Samsung mobile phone worth ₹15,000 and ₹12,500 cash from his pocket. They further threatened that if he complained to police, they would kill him and set fire to his hut.
+Local villagers (Suresh, Koteswara Rao, and Lakshmi) witnessed the incident but ran away in fear. Rajesh Kumar fell on the ground and was later rescued by passers-by who shifted him to Bhimavaram Government Hospital. ఈ సంఘటన వలన అతను చాలా భయాందోళనకు గురయ్యాడు.`;
+
+        analyzeBtn.addEventListener('click', async () => {
+            const text = firText.value.trim();
+            if (!text) {
+                showError('FIR text cannot be empty.');
+                return;
+            }
+
+            setLoading(true);
+            hideError();
+
+            try {
+                // IMPORTANT: Make sure your Flask backend is running on http://127.0.0.1:5000
+                const response = await fetch('http://127.0.0.1:5000/analyze-fir', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ fir_text: text }),
+                });
+
+                if (!response.ok) {
+                    const errData = await response.json();
+                    throw new Error(errData.error || `HTTP error! status: ${response.status}`);
+                }
+
+                const data = await response.json();
+                displayResults(data);
+
+            } catch (error) {
+                showError(`Analysis failed: ${error.message}`);
+                console.error('Error:', error);
+            } finally {
+                setLoading(false);
+            }
+        });
+
+        function setLoading(isLoading) {
+            if (isLoading) {
+                loader.classList.remove('hidden');
+                btnText.textContent = 'Analyzing...';
+                analyzeBtn.disabled = true;
+            } else {
+                loader.classList.add('hidden');
+                btnText.textContent = 'Analyze FIR';
+                analyzeBtn.disabled = false;
+            }
+        }
+
+        function showError(message) {
+            errorMessage.textContent = message;
+            errorMessage.classList.remove('hidden');
+            resultsContainer.classList.add('hidden');
+        }
+
+        function hideError() {
+            errorMessage.classList.add('hidden');
+        }
+
+        function displayResults(data) {
+            resultsContainer.classList.remove('hidden');
+            
+            const { ExtractedInfo, LegalMapping } = data;
+
+            // Display Summary
+            summarySection.innerHTML = `
+                <h3 class="text-xl font-semibold text-gray-800 mb-2">Case Summary</h3>
+                <p class="text-gray-600">${ExtractedInfo.Summary || 'No summary available.'}</p>
+            `;
+
+            // Display Extracted Information
+            extractedInfoContainer.innerHTML = renderExtractedInfo(ExtractedInfo);
+
+            // Display Legal Mapping
+            legalMappingContainer.innerHTML = renderLegalMapping(LegalMapping);
+            
+            // Set first tab as active
+            showTab('extracted-info');
+        }
+
+        function renderExtractedInfo(info) {
+             const renderField = (label, value) => {
+                if (!value || (Array.isArray(value) && value.length === 0)) return '';
+                const displayValue = Array.isArray(value) ? value.join(', ') : value;
+                return `<div class="flex flex-col sm:flex-row mb-2"><strong class="w-full sm:w-1/3 text-gray-600">${label}:</strong> <span class="w-full sm:w-2/3">${displayValue}</span></div>`;
+            };
+
+            const renderObject = (obj, title) => {
+                let html = `<div class="mb-4 p-4 border rounded-md bg-gray-50"><h4 class="font-semibold text-lg mb-2">${title}</h4>`;
+                for (const [key, value] of Object.entries(obj)) {
+                    if (value && typeof value === 'object' && !Array.isArray(value)) {
+                         html += renderObject(value, key);
+                    } else if (value) {
+                        html += renderField(key.replace(/([A-Z])/g, ' $1').trim(), value);
+                    }
+                }
+                html += `</div>`;
+                return html;
+            }
+
+            let html = '<div class="space-y-4">';
+            if(info.Complainant) html += renderObject(info.Complainant, "Complainant Details");
+            if(info.Accused) {
+                html += `<div class="mb-4 p-4 border rounded-md bg-gray-50"><h4 class="font-semibold text-lg mb-2">Accused Persons</h4>`;
+                info.Accused.forEach((accused, index) => {
+                    html += `<div class="mb-2 pb-2 ${index < info.Accused.length - 1 ? 'border-b' : ''}">${renderObject(accused, `Accused ${index + 1}`)}</div>`;
+                });
+                html += `</div>`;
+            }
+            
+            const topLevelInfo = {
+                "Date & Time": info.DateTime,
+                "Place of Incident": info.Place,
+                "Vehicles Involved": info.Vehicles,
+                "Weapons Used": info.WeaponsUsed,
+                "Alleged Offences": info.Offences,
+                "Injuries Sustained": info.Injuries,
+                "Property Loss": info.PropertyLoss,
+                "Threats Made": info.Threats,
+                "Witnesses": info.Witnesses,
+                "Impact": info.Impact
+            };
+            
+            html += `<div class="p-4 border rounded-md bg-gray-50">`
+            for(const [label, value] of Object.entries(topLevelInfo)){
+                 html += renderField(label, value);
+            }
+            html += `</div>`;
+
+            html += '</div>';
+            return html;
+        }
+
+        function renderLegalMapping(mappings) {
+            if (!mappings || mappings.length === 0) {
+                return '<p>No relevant legal sections were mapped.</p>';
+            }
+
+            let table = '<div class="overflow-x-auto"><table class="min-w-full bg-white border">';
+            table += `
+                <thead class="bg-gray-200">
+                    <tr>
+                        <th class="text-left py-3 px-4 uppercase font-semibold text-sm">Act</th>
+                        <th class="text-left py-3 px-4 uppercase font-semibold text-sm">Section</th>
+                        <th class="text-left py-3 px-4 uppercase font-semibold text-sm">Description</th>
+                    </tr>
+                </thead>
+                <tbody class="text-gray-700">`;
+
+            mappings.forEach(mapping => {
+                table += `
+                    <tr class="border-b hover:bg-gray-100">
+                        <td class="py-3 px-4">${mapping.Act}</td>
+                        <td class="py-3 px-4 font-mono">${mapping.Section}</td>
+                        <td class="py-3 px-4">${mapping.Description}</td>
+                    </tr>`;
+            });
+
+            table += '</tbody></table></div>';
+            return table;
+        }
+
+        function showTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.add('hidden');
+            });
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active', 'text-blue-600', 'border-blue-600');
+                btn.classList.add('text-gray-500', 'hover:text-gray-700', 'hover:border-gray-300');
+            });
+            
+            document.getElementById(tabId).classList.remove('hidden');
+            const activeButton = document.querySelector(`button[onclick="showTab('${tabId}')"]`);
+            activeButton.classList.add('active', 'text-blue-600', 'border-blue-600');
+            activeButton.classList.remove('text-gray-500', 'hover:text-gray-700', 'hover:border-gray-300');
+        }
+
+    </script>
+
+</body>
+</html>

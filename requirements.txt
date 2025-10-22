@@ -1,3 +1,4 @@
-Flask
-spacy
-google-cloud-aiplatform
+flask
+flask-cors
+google-generativeai
+firebase-admin
